@@ -19,6 +19,7 @@ description: 检查代码改动、找潜在问题、评估能不能合并时使�
 - 风险分级按改动内容，不按任务大小：认证、支付、密钥、迁移、CI workflow、公共 API 与不可逆数据操作按 high 走全量审查（必要时建议 `guard`）；文档、文案、开关后的增量改动按 low 只做必要检查。
 - 新增依赖或新抽象时，要求说明「为什么现有实现或平台原生能力不够」；答不上来就列为 finding。这类扩张是最常见的过度设计来源。
 - 每条 finding 标注 `introduced` 或 `pre-existing`（改动前就存在）；纯风格与诊断类标 `nit`，默认不计入阻塞项。
+- **阻塞发现必须被运行证实**：P0/P1 要附上实际跑过的命令、用例或探针及其输出（失败测试、复现脚本、请求与响应）；只读代码得出的发现标 `unverified`，降为备注，不阻塞。「可执行的验证方式」只是入口，不等于证据。报告末尾写明丢弃了几条、为什么。
 - 收敛：记录本次是第几轮；第 3 轮仍未收敛就停止并建议重新审视方案。首轮之后只审新增 diff；同类缺陷报类别与全部实例；已解决的 finding 不重复报。第二轮起用 Agent 工具的 `resume` 续用首轮的 `reviewer`，保留它的上下文；只有换审查方（如加 `guard`）或它已经不在才新派。
 - 发布前复核每条 finding（重新打开代码确认）；有条件时派独立子代理复核，复核不通过的条目直接丢弃。
 - 同一类审查意见反复出现时，改到源头：`AGENTS.md`、`REVIEW.md`、lint 规则或 skill。
@@ -50,7 +51,7 @@ description: 检查代码改动、找潜在问题、评估能不能合并时使�
 
 ## 输出规则
 
-发现在总结之前，按 P0–P3 排序。每条含：严重度与标题、`path:line`、行为影响、证据等级、最小修复、反例或不确定性。
+发现在总结之前，按 P0–P3 排序。每条含：严重度与标题、`path:line`、行为影响、证据等级、最小修复、反例或不确定性；P0/P1 另附已执行的验证命令与输出。
 
 - P0：生产破坏、严重泄露、RCE、不可逆数据丢失。
 - P1：合并前必修的功能错误、严重安全或数据一致问题。
@@ -67,6 +68,7 @@ round: N（本次是第几轮）
 
 ### P1 — title
 `path/to/file.ts:42` — introduced | pre-existing
+验证：`命令或用例` → 输出摘要（P0/P1 必填；没有的降为备注）
 
 影响 / 证据等级 / 建议 / nit（如适用）
 
@@ -77,6 +79,9 @@ plan alignment: aligned | partial | rebuilt | no plan | unavailable / not applic
 
 ## Unverified
 未验证项与原因
+
+## Dropped
+未能运行证实而降级或丢弃的发现：条数与原因
 
 ## Conclusion
 APPROVE / APPROVE_WITH_COMMENTS / REQUEST_CHANGES / NEEDS_SPECIALIST
