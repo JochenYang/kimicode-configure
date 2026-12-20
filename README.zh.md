@@ -6,7 +6,7 @@
 
 ```text
 <repo-root>/
-├── kimi-personal-rules/          # 全局常驻规则与按需加载的参考 Skill
+├── kimi-personal-rules/          # 全局常驻规则、hooks 与按需加载的参考 Skill
 ├── kimi-engineering-tools/       # 自包含工程工具 MCP 插件
 ├── kimi-mcp-connectors/          # Context7、Exa、LoreWiki MCP 连接器
 └── kimi-development-workflow/    # 日常开发流程 Skills 插件
@@ -37,7 +37,24 @@ Copy-Item -LiteralPath "<repo-root>\kimi-personal-rules\skills\agent-rules-refer
   -Destination "$HOME\.agents\skills\" -Recurse -Force
 ```
 
-`AGENTS.md` 只保留每轮都必须生效的条款：身份与语言、高风险清单与审查触发、子智能体派发阈值、最小正确范围、证据要求、安全边界、界面验收路由、Git 规范与审查执行与输出。Skill 承载只在做特定一件事时才需要的详版：证据等级 L1–L4、交付前检查项、子智能体能力边界、界面验收清单。
+工作流用到的 hooks 与权限规则也放在同一目录：
+
+```text
+<repo-root>\kimi-personal-rules\hooks\block-dangerous-bash.mjs   # PreToolUse Bash 护栏
+<repo-root>\kimi-personal-rules\hooks\on-stop.mjs                # Stop hook：运行 scripts/check.sh
+<repo-root>\kimi-personal-rules\config.snippet.toml              # 供 ~/.kimi-code/config.toml 合并的 [[hooks]] + [[permission.rules]]
+```
+
+同步 hook 脚本：
+
+```powershell
+Copy-Item -LiteralPath "<repo-root>\kimi-personal-rules\hooks\*" `
+  -Destination "$HOME\.kimi-code\hooks\" -Force
+```
+
+`config.snippet.toml` 按段合并进用户 `config.toml`（不要整文件覆盖，里面有 provider API 密钥），合并后用 `kimi doctor` 校验。Kimi Code 的 hook 定义只支持用户级；仓库自己的检查留在仓库的 `scripts/check.sh` 里，由 `on-stop.mjs` 在工作区有改动时执行。
+
+`AGENTS.md` 只保留每轮都必须生效的条款：身份与语言、高风险清单与审查触发、子智能体派发阈值、最小正确范围、证据要求、安全边界、界面验收路由、Git 规范与审查流程指针。Skill 承载只在做特定一件事时才需要的详版：证据等级 L1–L4、交付前检查项、子智能体能力边界、界面验收清单。
 
 不要给该 Skill 声明 `type: flow`。`flow` 类型的 Skill 只能手动 `/skill:<名称>` 调用，不会按 description 自动加载。
 
@@ -125,9 +142,9 @@ npm test
 - `/skill:release-check`：检查发布准备状态，但不创建 tag、不发布、不部署、不推送。
 - `/skill:doc-gen`：从代码生成或更新 API 文档、CHANGELOG、README、用户文档和迁移指南，每条声明回指 `file:line`。
 
-`change-plan` 与 Plan mode 互补：Plan mode 控制会话交互和需求澄清，Skill 负责规定工程计划中的范围、风险、验收标准和验证步骤。方案已与模型规划好时跳过规划直接落地。Handoff 写入项目内 `.devflow/<slug>.md`；有回归面的改动同时写可提交的持久计划 `docs/plans/<slug>.md`（轻量 spec，含 Status、分类目 Work items、阶段闸门、Affected behaviors、Test plan 表格），供下游 Skill 读取，不再依赖会话内上下文。
+`change-plan` 与 Plan mode 互补：Plan mode 控制会话交互和需求澄清，Skill 负责规定工程计划中的范围、风险、验收标准和验证步骤。方案已与模型规划好时跳过规划直接落地。Handoff 写入项目内 `.devflow/<slug>.md`；行为改动的第一个 Work item 是验收测试（交用户评审并确认当天失败后再动实现），测试与检查入口写入 `Frozen checks` 不得在实现阶段修改；有回归面的改动同时写可提交的持久计划 `docs/plans/<slug>.md`（轻量 spec，含 Status、分类目 Work items、阶段闸门、Affected behaviors、Test plan 表格、Frozen checks），供下游 Skill 读取，不再依赖会话内上下文。长任务提示词只写目标、范围与「Done when」，过程由计划文件和 `scripts/check.sh` 约束。
 
-`change-plan` 的「派发」一节与各 Skill 的分工段是本插件对派发的明确授权（Kimi 默认不派子代理，除非用户、`AGENTS.md` 或 skill 要求）：只在能换来读写量、并行或独立性时才派；点、线的改动主 Agent 自己做，面、批先落计划再拆成互不重叠的批次派 `builder`，新页面与改版先派 `ux-designer` 出规格；`debug`、`test-changed`、`release-check`、`review` 在该交接的步骤点名角色；续作用 `resume` id 续用同一个子代理，不重开。
+`change-plan` 的「派发」一节与各 Skill 的分工段是本插件对派发的明确授权（Kimi 默认不派子代理，除非用户、`AGENTS.md` 或 skill 要求）：只在能换来读写量、并行或独立性时才派；点、线的改动主 Agent 自己做，面、批先落计划再拆成互不重叠的批次派 `builder`，新页面与改版先派 `ux-designer` 出规格；`debug`、`test-changed`、`release-check`、`review` 在该交接的步骤点名角色；续作用 `resume` id 续用同一个子代理，不重开；同时最多 3 个并行 subagent，不派两个会改同一文件的条目，「面」「批」先提案等确认。
 
 ## 更新本地插件
 

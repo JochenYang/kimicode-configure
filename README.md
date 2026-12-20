@@ -8,7 +8,7 @@ This repository is an independently designed and implemented collection of perso
 
 ```text
 <repo-root>/
-├── kimi-personal-rules/          # Global resident rules and the on-demand reference Skill
+├── kimi-personal-rules/          # Global resident rules, hooks, and the on-demand reference Skill
 ├── kimi-engineering-tools/       # Self-contained local MCP engineering tools
 ├── kimi-mcp-connectors/          # Context7, Exa, and LoreWiki MCP connectors
 └── kimi-development-workflow/    # Daily development workflow plugin (Skills + Agents)
@@ -39,7 +39,24 @@ Copy-Item -LiteralPath "<repo-root>\kimi-personal-rules\skills\agent-rules-refer
   -Destination "$HOME\.agents\skills\" -Recurse -Force
 ```
 
-`AGENTS.md` keeps the clauses that must apply on every turn: identity and language, the high-risk list and its review triggers, sub-agent dispatch thresholds, minimal-correct scope, evidence expectations, security boundaries, the UI acceptance routing, Git conventions, and review conduct and output. The Skill keeps the detail that is only needed while doing one specific thing: evidence levels L1-L4, pre-delivery checks, sub-agent capability boundaries, and the UI acceptance checklist.
+Hooks and permission rules used by the workflow live alongside them:
+
+```text
+<repo-root>\kimi-personal-rules\hooks\block-dangerous-bash.mjs   # PreToolUse Bash guard
+<repo-root>\kimi-personal-rules\hooks\on-stop.mjs                # Stop hook: runs scripts/check.sh
+<repo-root>\kimi-personal-rules\config.snippet.toml              # [[hooks]] + [[permission.rules]] for ~/.kimi-code/config.toml
+```
+
+Sync the hook scripts:
+
+```powershell
+Copy-Item -LiteralPath "<repo-root>\kimi-personal-rules\hooks\*" `
+  -Destination "$HOME\.kimi-code\hooks\" -Force
+```
+
+`config.snippet.toml` is merged into the user `config.toml` by hand (never replace the whole file — it holds provider API keys), then validate with `kimi doctor`. Hook definitions are user-level only in Kimi Code; per-repo checks stay in the repo as `scripts/check.sh`, which `on-stop.mjs` runs when the working tree is dirty.
+
+`AGENTS.md` keeps the clauses that must apply on every turn: identity and language, the high-risk list and its review triggers, sub-agent dispatch thresholds, minimal-correct scope, evidence expectations, security boundaries, the UI acceptance routing, Git conventions, and review pointers. The Skill keeps the detail that is only needed while doing one specific thing: evidence levels L1-L4, pre-delivery checks, sub-agent capability boundaries, and the UI acceptance checklist.
 
 Do not declare the Skill as `type: flow`. `flow` Skills are manual `/skill:<name>` invocations and are never loaded automatically from their description.
 
@@ -127,9 +144,9 @@ This plugin contains nine Skills and seventeen sub-agents, with no MCP server, H
 - `/skill:release-check`: checks release readiness without tagging, publishing, deploying, or pushing.
 - `/skill:doc-gen`: generates or updates API docs, CHANGELOG, README, user docs, and migration guides from code, with each claim linked back to `file:line`.
 
-`change-plan` complements Plan mode: Plan mode controls session behavior and clarification, while the Skill defines the engineering content, scope, risks, acceptance criteria, and verification steps of a plan. When the plan is already agreed with the model, it skips planning and lands the plan directly. It writes the handoff to `.devflow/<slug>.md` inside the project; for changes with a regression surface it also writes a durable, committable plan to `docs/plans/<slug>.md` (a lightweight spec with Status, categorized work items, phase gates, Affected behaviors, and a Test plan table), which downstream Skills read instead of relying on in-session context.
+`change-plan` complements Plan mode: Plan mode controls session behavior and clarification, while the Skill defines the engineering content, scope, risks, acceptance criteria, and verification steps of a plan. When the plan is already agreed with the model, it skips planning and lands the plan directly. It writes the handoff to `.devflow/<slug>.md` inside the project; for behavior changes the first work item is acceptance tests (reviewed by the user and seen failing before implementation), and the tests plus check entry points go into `Frozen checks`, which the implementation must not edit; for changes with a regression surface it also writes a durable, committable plan to `docs/plans/<slug>.md` (a lightweight spec with Status, categorized work items, phase gates, Affected behaviors, a Test plan table, and Frozen checks), which downstream Skills read instead of relying on in-session context. Long-task prompts state only the goal, scope, and "Done when"; the plan file and `scripts/check.sh` enforce the process.
 
-The dispatch section of `change-plan` and the hand-off notes of the other Skills are the plugin's explicit authorization to delegate (Kimi launches no sub-agent unless the user, `AGENTS.md`, or a skill asks for one): delegate only for read/write volume, parallelism or independence; keep point and line changes in the main agent; plan first for multi-layer and bulk work, then dispatch `builder` in non-overlapping batches; start new pages and redesigns with `ux-designer`; `debug`, `test-changed`, `release-check` and `review` name the role at each hand-off; a continued agent is resumed with the `resume` id instead of being started again.
+The dispatch section of `change-plan` and the hand-off notes of the other Skills are the plugin's explicit authorization to delegate (Kimi launches no sub-agent unless the user, `AGENTS.md`, or a skill asks for one): delegate only for read/write volume, parallelism or independence; keep point and line changes in the main agent; plan first for multi-layer and bulk work, then dispatch `builder` in non-overlapping batches; start new pages and redesigns with `ux-designer`; `debug`, `test-changed`, `release-check` and `review` name the role at each hand-off; a continued agent is resumed with the `resume` id instead of being started again; at most three parallel sub-agents at a time, never two touching the same file, and multi-layer/bulk batches are proposed for confirmation first.
 
 Full documentation, including the sub-agent tool permissions and the recommended lifecycle, is in [`kimi-development-workflow/plugin/README.md`](./kimi-development-workflow/plugin/README.md).
 

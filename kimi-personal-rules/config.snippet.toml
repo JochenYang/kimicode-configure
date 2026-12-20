@@ -1,0 +1,93 @@
+# Append these blocks to ~/.kimi-code/config.toml (do not replace the whole file:
+# it holds provider API keys). Validate with `kimi doctor` and start a new session.
+
+[[hooks]]
+command = "node \"C:/Users/Administrator/.kimi-code/hooks/block-dangerous-bash.mjs\""
+event = "PreToolUse"
+matcher = "Bash"
+timeout = 5
+
+[[hooks]]
+command = "node \"C:/Users/Administrator/.kimi-code/hooks/on-stop.mjs\""
+event = "Stop"
+timeout = 300
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git *--hard*)"
+reason = "git reset --hard discards uncommitted work"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git clean*)"
+reason = "git clean removes untracked files"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git checkout -- *)"
+reason = "git checkout -- discards uncommitted work"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git checkout .)"
+reason = "git checkout . discards uncommitted work"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git restore*)"
+reason = "git restore discards uncommitted work"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git stash drop*)"
+reason = "dropping stashes is not recoverable"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git stash clear*)"
+reason = "clearing stashes is not recoverable"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git push --force*)"
+reason = "force-pushing rewrites remote history"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git push -f*)"
+reason = "force-pushing rewrites remote history"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git push *--force*)"
+reason = "force-pushing rewrites remote history"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(npm publish*)"
+reason = "publishing a release is not undoable"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(gh pr merge*)"
+reason = "merging PRs is left to the user"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Read(.env*)"
+reason = "never read secrets into the transcript"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Read(**/.env*)"
+reason = "never read secrets into the transcript"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Read(~/.ssh/**)"
+reason = "never read private keys into the transcript"
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Read(~/.aws/**)"
+reason = "never read cloud credentials into the transcript"

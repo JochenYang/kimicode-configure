@@ -37,9 +37,11 @@
 计划产物分两层：
 
 - 临时 Handoff 写入项目内 `.devflow/<slug>.md`（并把 `.devflow/` 加进 `.gitignore`），作为下游 Skill 的验收依据——不再依赖会话内传递，压缩或换会话都不会丢。
-- 有明确回归面（影响既有行为、需要回归测试）或用户要求存盘时，同时写持久回归计划 `docs/plans/<slug>.md`：轻量 spec 格式，含 Status（draft/active/done/archived）、Goal/Why、Work items（类目 P0/P1/P2/OPT + 状态流转，唯一进度源，禁止用汇总段代替）、Phases 阶段闸门（无独立状态列，Gate 结论只记 Phase log，且 Gate 行只能由 `test-changed` 写入并附状态自检）、Affected behaviors（added/modified/removed）、Ruled out、Deferred、Test plan 表格与写盘前自检，随代码一起提交。审查用五问（主张复核、最小性、新风险、反例、可检查性），可检查性回答写入 Phase log 的 `check-level`。此时 `.devflow/<slug>.md` 用 `Plan:` 字段指向它。
+- 行为改动先写验收测试：第一个 Work item 是能验证「完成」的测试（真实流程 / 黑盒 / 属性 / 新旧差分），交用户评审并确认它今天失败后再动实现；测试与检查入口写入计划的 `Frozen checks`，实现阶段不得修改。
+- 有明确回归面（影响既有行为、需要回归测试）或用户要求存盘时，同时写持久回归计划 `docs/plans/<slug>.md`：轻量 spec 格式，含 Status（draft/active/done/archived）、Goal/Why、Work items（类目 P0/P1/P2/OPT + 状态流转，唯一进度源，禁止用汇总段代替）、Phases 阶段闸门（无独立状态列，Gate 结论只记 Phase log，且 Gate 行只能由 `test-changed` 写入并附状态自检）、Affected behaviors（added/modified/removed）、Ruled out、Deferred、Test plan 表格、Frozen checks 与写盘前自检，随代码一起提交。审查用五问（主张复核、最小性、新风险、反例、可检查性），可检查性回答写入 Phase log 的 `check-level`。此时 `.devflow/<slug>.md` 用 `Plan:` 字段指向它。
 - 阶段审查由 subagent 在独立上下文执行（默认 `reviewer`，涉及安全面加 `guard`），审查记录存 `.devflow/<slug>/review-<阶段>.md`，Phase log 引用该路径。阻塞发现必须带位置、触发条件、预期 vs 实际、可执行验证方式，缺任一项降级为备注；`low` 一个 `reviewer` 审查，`high` 至少两个独立审查（默认 `reviewer` 加 `guard`，或换模型交叉审查）。
-- 「派发」一节与各 Skill 的分工段是本插件对派发的明确授权（Kimi 默认不派 subagent，除非用户、`AGENTS.md` 或 skill 要求）：只在能换来读写量、并行或独立性时才派；点、线的改动自己做，面、批先落计划再拆批次派 `builder`，新页面与改版先派 `ux-designer` 出规格，查派 `explore` / `detective`，审派 `reviewer`；每个批次对应一组 Work items（返回后 `[~]`，Gate 与审查后 `[x]`），交接写清目标、验收、范围与已知证据，回收时不凭 Status 放行，续作用 Agent 工具的 `resume`。
+- 「派发」一节与各 Skill 的分工段是本插件对派发的明确授权（Kimi 默认不派 subagent，除非用户、`AGENTS.md` 或 skill 要求）：只在能换来读写量、并行或独立性时才派；点、线的改动自己做，面、批先落计划再拆批次派 `builder`，新页面与改版先派 `ux-designer` 出规格，查派 `explore` / `detective`，审派 `reviewer`；每个批次对应一组 Work items（返回后 `[~]`，Gate 与审查后 `[x]`），交接写清目标、验收、范围与已知证据，回收时不凭 Status 放行，续作用 Agent 工具的 `resume`；同时最多 3 个并行 subagent，不派两个会改同一文件的条目，「面」「批」先提案等用户确认。
+- 长任务提示词模板：提示词只写要做什么、为什么、不做什么与「Done when」，过程由计划文件和 `scripts/check.sh` 约束。
 
 除这些文件外不修改任何文件。
 
@@ -51,15 +53,15 @@
 
 ### `test-changed`：当前改动测试
 
-根据未暂存、已暂存和新增文件，选最小但足够的验证范围。优先对照 `.devflow/<slug>.md` 里的 Acceptance criteria；存在 `docs/plans/<slug>.md` 时逐条执行其中的 Test plan，并把结果列从 `pending` 回写为 `PASS`/`FAIL`（附命令与日期），Gate 通过时追加 Phase log 行并附状态自检证据——这是它允许的两处文件修改。计划含 Phases 时按阶段执行，当前阶段有 FAIL/pending 或 `[~]`/`[?]` 条目时结论必须写「Gate 未过，不得进入下一阶段」。记录命令、退出码、环境与失败摘要，区分产品/测试/环境/flaky，并列出未跑的高风险路径与未满足的验收项。
+根据未暂存、已暂存和新增文件，选最小但足够的验证范围。优先对照 `.devflow/<slug>.md` 里的 Acceptance criteria；项目有 verify skill（如 `.kimi-code/skills/verify/SKILL.md`）时先按它执行；存在 `docs/plans/<slug>.md` 时逐条执行其中的 Test plan，并把结果列从 `pending` 回写为 `PASS`/`FAIL`（附命令与日期），Gate 通过时追加 Phase log 行并附状态自检证据——这是它允许的两处文件修改。计划含 Phases 时按阶段执行，当前阶段有 FAIL/pending 或 `[~]`/`[?]` 条目时结论必须写「Gate 未过，不得进入下一阶段」。记录命令、退出码、环境与失败摘要，区分产品/测试/环境/flaky，并列出未跑的高风险路径与未满足的验收项。
 
 ### `review`：只读代码审查
 
-发现优先、按 P0–P3 排序，每条带 `path:line`、行为影响、证据等级与最小修复。覆盖正确性、回归、公共 API 兼容、安全、并发与数据一致性、性能、测试缺口和可维护性，并对照验收依据检查范围漂移。读取项目级 `REVIEW.md`（存在时）；审查深度按改动风险分级；每条标注 `introduced` / `pre-existing`，纯风格类标 `nit` 不计入阻塞；三轮未收敛就停止并建议重新审视方案，首轮后只审新增 diff。进入第二轮或高风险时按多轮收敛协议执行：每轮写 `.devflow/<slug>/review-<round>.json`，用 `scripts/review-gate.mjs` 按 8 条闸门判定 `converged` / `needs_user_confirmation` / `stop_max_rounds` / `continue`，并交叉校验 `clean_rounds ≤ round`、基线全部闭合、`new_blocking_count` 与 findings 推导一致；收敛要求连续干净轮、冻结基线、无未闭合条目、结构对比通过。高风险或 UI 改动要求行为证据（探针输出、可重复脚本、截图/录屏、迁移 dry-run），只有测试通过不算证据。结论用四档 verdict：`APPROVE` / `APPROVE_WITH_COMMENTS` / `REQUEST_CHANGES` / `NEEDS_SPECIALIST`，并遵循「改善代码健康即批准，不要求完美」的批准标准。发布前复核每条 finding，无阻塞问题时明确输出 `No blocking findings`。
+发现优先、按 P0–P3 排序，每条带 `path:line`、行为影响、证据等级与最小修复。覆盖正确性、回归、公共 API 兼容、安全、并发与数据一致性、性能、测试缺口和可维护性，并对照验收依据检查范围漂移；验收依据含 `Frozen checks` 时核对 diff 是否改动冻结文件（未经用户授权即阻塞）。读取项目级 `REVIEW.md`（存在时）；审查深度按改动风险分级；每条标注 `introduced` / `pre-existing`，纯风格类标 `nit` 不计入阻塞，项目未规定上限时最多报 5 条；三轮未收敛就停止并建议重新审视方案，首轮后只审新增 diff。进入第二轮或高风险时按多轮收敛协议执行：每轮写 `.devflow/<slug>/review-<round>.json`，用 `scripts/review-gate.mjs` 按 8 条闸门判定 `converged` / `needs_user_confirmation` / `stop_max_rounds` / `continue`，并交叉校验 `clean_rounds ≤ round`、基线全部闭合、`new_blocking_count` 与 findings 推导一致；收敛要求连续干净轮、冻结基线、无未闭合条目、结构对比通过。高风险或 UI 改动要求行为证据（探针输出、可重复脚本、截图/录屏、迁移 dry-run），只有测试通过不算证据。结论用四档 verdict：`APPROVE` / `APPROVE_WITH_COMMENTS` / `REQUEST_CHANGES` / `NEEDS_SPECIALIST`，并遵循「改善代码健康即批准，不要求完美」的批准标准。发布前复核每条 finding，无阻塞问题时明确输出 `No blocking findings`。
 
 ### `commit-review`：提交前检查
 
-检查改动是否单一职责、是否混入临时文件或敏感信息、是否有命令级测试证据、是否需要拆分提交，并生成分支名与 commit message 提案。输出固定包含 `Testing`（命令与退出码）、`Risk`（low/medium/high 与理由）、`How to revert` 三行；认证、支付、密钥、迁移、CI workflow 等敏感路径存在未关闭的安全 finding 时 NOT READY。可用时调用 `git_conventions` 做机器校验；不可用时写明未做机器校验。不执行 `git add`、`git commit` 或 `git push`。
+检查改动是否单一职责、是否混入临时文件或敏感信息、是否有命令级测试证据、是否需要拆分提交，并生成分支名与 commit message 提案。验收依据含 `Frozen checks` 时对照本次 diff，改动冻结文件且无用户明确授权时 NOT READY。输出固定包含 `Testing`（命令与退出码）、`Risk`（low/medium/high 与理由）、`How to revert` 三行；认证、支付、密钥、迁移、CI workflow 等敏感路径存在未关闭的安全 finding 时 NOT READY。可用时调用 `git_conventions` 做机器校验；不可用时写明未做机器校验。不执行 `git add`、`git commit` 或 `git push`。
 
 ### `release-check`：发布前检查
 
